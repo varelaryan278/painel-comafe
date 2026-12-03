@@ -21,7 +21,16 @@ async function kommo<T>(path: string): Promise<T | null> {
   const token = process.env.KOMMO_TOKEN;
   if (!token) throw new Error("KOMMO_TOKEN não configurado no .env");
   for (let tentativa = 0; tentativa < 4; tentativa++) {
-    const r = await fetch(BASE + path, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    let r: Response;
+    try {
+      r = await fetch(BASE + path, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(30_000) });
+    } catch (e) {
+      // "fetch failed" esconde o motivo real (DNS, conexão recusada, TLS, timeout) em e.cause
+      const c = (e as { cause?: { code?: string; message?: string } }).cause;
+      const motivo = c?.code || c?.message || (e as Error).name || (e as Error).message;
+      if (tentativa < 3) { await new Promise((ok) => setTimeout(ok, 3000 * (tentativa + 1))); continue; }
+      throw new Error(`Sem conexão com o Kommo (${motivo}) em ${path.split("?")[0]}`);
+    }
     if (r.status === 204) return null;
     if (r.status === 429) { await new Promise((ok) => setTimeout(ok, 1500 * (tentativa + 1))); continue; }
     if (r.status === 401) throw new Error("O Kommo recusou o token (401). Ele pode ter expirado: gere outro em Configurações > Integrações e atualize KOMMO_TOKEN.");
