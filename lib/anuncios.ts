@@ -114,6 +114,18 @@ export async function carregarAnuncios(de: number, ate: number, filtroAdv: AdvKe
   return { arvore, semVinculo };
 }
 
+export type Criativo = AnuncioView & { anunciante: AdvKey; campanha: string };
+
+/** Criativos (anúncios) do período com algum resultado, para o ranking do painel. */
+export async function criativosDoPeriodo(de: number, ate: number, filtroAdv: AdvKey | null, regs: Map<string, RegistroMin>): Promise<Criativo[]> {
+  const { arvore } = await carregarAnuncios(de, ate, filtroAdv, regs);
+  const out: Criativo[] = [];
+  for (const c of arvore) for (const cp of c.campanhas) for (const st of cp.conjuntos) for (const a of st.anuncios) {
+    if (a.n.leads || a.n.vendas || a.n.gasto) out.push({ ...a, anunciante: c.anunciante, campanha: cp.nome });
+  }
+  return out;
+}
+
 /** Últimos leads de um anúncio (sem dados pessoais): data, etapa, vendedor, valor. */
 export async function leadsRecentes(adId: string, limite = 15) {
   const [ls, sts, us] = await Promise.all([

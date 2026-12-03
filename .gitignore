@@ -46,3 +46,8 @@ next-env.d.ts
 # Prisma Client gerado
 /lib/generated
 !.env.example
+
+# logs de ferramentas (plugins do Claude Code)
+.omc/
+receipts/
+review-receipts/

@@ -232,6 +232,25 @@ async function acessoDaConta(contaId: string): Promise<Acesso | null> {
   return tk ? { token: tk, doApp: false, conexaoId: null } : null;
 }
 
+export type Midia = { tipo: "video"; src: string; poster: string | null } | { tipo: "imagem"; src: string };
+
+/** Arquivo do criativo: o vídeo (mp4) ou a arte em tamanho real. null = só dá para ver pela prévia do Meta. */
+export async function midiaAnuncio(adId: string): Promise<Midia | null> {
+  const ad = await prisma.metaAnuncio.findUnique({ where: { id: adId } });
+  if (!ad) return null;
+  if (ad.videoId) {
+    const ac = await acessoDaConta(ad.contaId);
+    if (!ac) return null;
+    try {
+      const v = await graph<{ source?: string; picture?: string }>(`/${ad.videoId}?fields=source,picture`, ac);
+      if (v.source?.startsWith("https://")) return { tipo: "video", src: v.source, poster: v.picture ?? ad.thumbnail };
+    } catch { /* vídeo da página sem permissão: cai na prévia */ }
+    return null;
+  }
+  const img = ad.imagem ?? ad.thumbnail;
+  return img ? { tipo: "imagem", src: img } : null;
+}
+
 /** Endereço do iframe de prévia que o próprio Meta gera para o anúncio. */
 export async function previaAnuncio(adId: string, formato: FormatoPrevia) {
   const ad = await prisma.metaAnuncio.findUnique({ where: { id: adId } });
